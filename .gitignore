@@ -1,0 +1,21 @@
+# Java / Maven
+target/
+*.class
+*.log
+
+# IDE / editor
+.idea/
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+
+# Node
+node_modules/
+dist/
+.expo/
+
+# Окружение
+.env
+*.local

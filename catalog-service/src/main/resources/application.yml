@@ -8,6 +8,7 @@ spring:
     username: railway
     password: railway
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: validate
   flyway:

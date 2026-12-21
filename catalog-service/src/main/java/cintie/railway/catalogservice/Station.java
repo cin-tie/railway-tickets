@@ -18,4 +18,6 @@ public class Station {
   private String name;
   @NotBlank
   private String city;
+  @NotBlank
+  private String timezone = "Europe/Moscow";
 }

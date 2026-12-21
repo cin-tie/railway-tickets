@@ -1,8 +1,28 @@
 {
   "realm": "railway",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "ru",
+    "en"
+  ],
+  "defaultLocale": "ru",
   "enabled": true,
   "sslRequired": "none",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "verifyEmail": true,
+  "smtpServer": {
+    "host": "mailpit",
+    "port": "1025",
+    "from": "no-reply@railway.local"
+  },
+  "defaultRoles": [
+    "USER",
+    "offline_access",
+    "uma_authorization"
+  ],
   "roles": {
     "realm": [
       {

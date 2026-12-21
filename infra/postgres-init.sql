@@ -3,3 +3,5 @@ CREATE DATABASE inventory;
 CREATE DATABASE orders;
 CREATE DATABASE payments;
 CREATE DATABASE notifications;
+CREATE DATABASE passengers;
+CREATE DATABASE passengers;

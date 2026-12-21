@@ -1,0 +1,1 @@
+ALTER TABLE station ADD COLUMN timezone VARCHAR(50) NOT NULL DEFAULT 'Europe/Minsk';

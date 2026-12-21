@@ -22,3 +22,11 @@ management:
     web:
       exposure:
         include: health,info,prometheus
+
+railway:
+  zone: Europe/Minsk          # часовой пояс бизнеса (границы суток в фильтрах)
+  currency: BYN
+  sales:
+    open-days-ahead: 90                  # продажи открываются за N дней
+    close-minutes-before-departure: 10   # и закрываются за N минут
+    max-tickets-per-order: 4

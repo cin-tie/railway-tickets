@@ -1,0 +1,34 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: inventory-service
+  datasource:
+    url: jdbc:postgresql://localhost:5433/inventory
+    username: railway
+    password: railway
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    listener:
+      simple:
+        default-requeue-rejected: false   # сообщение с ошибкой не возвращается в очередь, а уходит в DLQ
+        retry:
+          enabled: true
+          max-attempts: 3                 # три попытки обработки
+          initial-interval: 1s
+          multiplier: 2                   # паузы 1 с, затем 2 с
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus

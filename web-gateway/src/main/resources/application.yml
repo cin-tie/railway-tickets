@@ -20,7 +20,18 @@ spring:
                 - Path=/api/catalog/**
               filters:
                 - StripPrefix=2
-
+            - id: inventory
+              uri: lb://inventory-service
+              predicates:
+                - Path=/api/inventory/**
+              filters:
+                - StripPrefix=2
+            - id: passenger
+              uri: lb://passenger-service
+              predicates:
+                - Path=/api/passenger/**
+              filters:
+                - StripPrefix=2
 eureka:
   client:
     service-url:

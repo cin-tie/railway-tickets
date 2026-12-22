@@ -29,7 +29,12 @@ spring:
                 - Path=/api/mobile/inventory/**
               filters:
                 - StripPrefix=3
-
+            - id: mobile-passenger
+              uri: lb://passenger-service
+              predicates:
+                - Path=/api/mobile/passenger/**
+              filters:
+                - StripPrefix=3
 eureka:
   client:
     service-url:

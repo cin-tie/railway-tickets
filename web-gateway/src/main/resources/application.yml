@@ -32,6 +32,12 @@ spring:
                 - Path=/api/passenger/**
               filters:
                 - StripPrefix=2
+            - id: order
+              uri: lb://order-service
+              predicates:
+                - Path=/api/order/**
+              filters:
+                - StripPrefix=2
 eureka:
   client:
     service-url:

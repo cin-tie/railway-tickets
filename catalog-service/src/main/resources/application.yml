@@ -13,6 +13,12 @@ spring:
       ddl-auto: validate
   flyway:
     locations: classpath:db/migration,classpath:db/seed
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    publisher-confirm-type: simple # брокер подтверждает приём каждого сообщения
 eureka:
   client:
     service-url:
@@ -24,9 +30,9 @@ management:
         include: health,info,prometheus
 
 railway:
-  zone: Europe/Minsk          # часовой пояс бизнеса (границы суток в фильтрах)
+  zone: Europe/Minsk # часовой пояс бизнеса (границы суток в фильтрах)
   currency: BYN
   sales:
-    open-days-ahead: 90                  # продажи открываются за N дней
-    close-minutes-before-departure: 10   # и закрываются за N минут
+    open-days-ahead: 90 # продажи открываются за N дней
+    close-minutes-before-departure: 10 # и закрываются за N минут
     max-tickets-per-order: 4

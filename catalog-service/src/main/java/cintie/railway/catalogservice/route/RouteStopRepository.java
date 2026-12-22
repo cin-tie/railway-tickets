@@ -17,6 +17,8 @@ public interface RouteStopRepository extends JpaRepository<RouteStop, Long> {
     @EntityGraph(attributePaths = "station")
     List<RouteStop> findByRouteIdInOrderByRouteIdAscStopOrderAsc(Collection<Long> routeIds);
 
+    int countByRouteId(Long routeId);
+
     @Modifying(flushAutomatically = true)
     @Query("DELETE FROM RouteStop s WHERE s.route.id = :routeId")
     void deleteByRouteId(@Param("routeId") Long routeId);

@@ -44,6 +44,7 @@ public class TripService {
     private final RouteStopRepository routeStops;
     private final TrainCarriageRepository trainCarriages;
     private final RailwayProperties props;
+    private final TripEvents events;
 
     /** Всё, что нужно знать о маршруте для создания рейсов. */
     private record Ctx(Route route, List<RouteStop> stops, List<TrainCarriage> carriages, ZoneId zone) {}
@@ -156,7 +157,7 @@ public class TripService {
         }
         t.setStatus(TripStatus.CANCELLED);
         trips.saveAndFlush(t);
-        // TODO (шаг с RabbitMQ): записать событие trip.cancelled в outbox в этой же транзакции
+        events.cancelled(t);
         return detail(t);
     }
 
@@ -195,7 +196,7 @@ public class TripService {
             return tc;
         }).toList();
         tripCarriages.saveAll(snapshot);
-        // TODO (шаг с RabbitMQ): записать событие trip.scheduled в outbox в этой же транзакции
+        events.scheduled(t, ctx.stops().size(), snapshot);
         return t;
     }
 

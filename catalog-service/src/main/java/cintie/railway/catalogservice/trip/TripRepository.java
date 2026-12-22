@@ -12,6 +12,8 @@ public interface TripRepository extends JpaRepository<Trip, Long>, JpaSpecificat
 
     boolean existsByRouteIdAndDepartureAt(Long routeId, Instant departureAt);
 
+    List<Trip> findByStatusAndDepartureAtAfterOrderByDepartureAt(TripStatus status, Instant after);
+
     /** Уже существующие отправления маршрута в диапазоне: нужны, чтобы генерация пропускала дубли. */
     @Query("""
             SELECT t.departureAt FROM Trip t

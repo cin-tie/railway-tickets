@@ -1,0 +1,57 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: jdbc:postgresql://localhost:5433/notifications
+    username: railway
+    password: railway
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+  mail:
+    host: localhost          # Mailpit принимает письма на 1025 без авторизации
+    port: 1025
+    properties:
+      mail:
+        smtp:
+          connectiontimeout: 3000    # мс, чтобы недоступный SMTP не вешал отправитель
+          timeout: 5000
+          writetimeout: 5000
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/railway
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+
+railway:
+  notification:
+    from: no-reply@railway.local
+    max-attempts: 5          # попыток отправки одного письма
+    retry-base-seconds: 10   # пауза после первой неудачи, дальше удваивается
+    lease-seconds: 120       # на сколько письмо «закрепляется» за отправителем
+    batch-size: 20           # писем за один проход
+    poll-ms: 2000            # период проверки таблицы

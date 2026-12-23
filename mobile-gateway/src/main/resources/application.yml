@@ -41,6 +41,12 @@ spring:
                 - Path=/api/mobile/order/**
               filters:
                 - StripPrefix=3
+            - id: mobile-payment
+              uri: lb://payment-service
+              predicates:
+                - Path=/api/mobile/payment/**
+              filters:
+                - StripPrefix=3
 eureka:
   client:
     service-url:

@@ -1,0 +1,48 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: jdbc:postgresql://localhost:5433/payments
+    username: railway
+    password: railway
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        concurrency: 2                    # два потребителя на экземпляр
+        max-concurrency: 4                # при нагрузке растёт до четырёх
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/railway
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+
+railway:
+  payment:
+    failure-rate: 0.1     # доля отказов эмулятора шлюза
+    delay-min-ms: 100     # задержка «банка»
+    delay-max-ms: 300

@@ -1,82 +1,178 @@
 #!/usr/bin/env bash
-# Вспомогательные функции разработки.
-# Подключение: source infra/dev.sh
+# Вспомогательные функции разработки Railway Tickets.
+#
+# Подключение:
+#   source infra/dev.sh
+#
+# Работает из любой директории.
+# Корень проекта определяется относительно расположения этого файла.
 
-# --- пути и инфраструктура ---
-DEV_SCRIPT="${BASH_SOURCE[0]}"
+# ============================================================
+# 1. Пути и конфигурация
+# ============================================================
 
-if [[ "$DEV_SCRIPT" != /* ]]; then
-  DEV_SCRIPT="$PWD/$DEV_SCRIPT"
+# Определяем абсолютный путь к корню проекта.
+# Можно переопределить через RAILWAY_HOME до подключения скрипта.
+if [[ -n "${RAILWAY_HOME:-}" ]]; then
+  RAILWAY_HOME="$(cd -- "$RAILWAY_HOME" && pwd -P)" || return 1 2>/dev/null || exit 1
+else
+  RAILWAY_HOME="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)" || return 1 2>/dev/null || exit 1
 fi
 
-DEV_SCRIPT="$(realpath "$DEV_SCRIPT")"
-RAILWAY_HOME="$(cd "$(dirname "$DEV_SCRIPT")/.." && pwd)"
+INFRA_COMPOSE="$RAILWAY_HOME/infra/docker-compose.infra.yml"
 
-INFRA_FILE="$RAILWAY_HOME/infra/docker-compose.infra.yml"
-DC="docker compose -f $INFRA_FILE"
-
-PSQLC="$DC exec -T postgres psql -U railway -d catalog"
-PSQLI="$DC exec -T postgres psql -U railway -d inventory"
-PSQLO="$DC exec -T postgres psql -U railway -d orders"
-PSQLP="$DC exec -T postgres psql -U railway -d passengers"
-PSQLPAY="$DC exec -T postgres psql -U railway -d payments"
-
-MQ="http://localhost:15672/api"
-
-if [[ ! -f "$INFRA_FILE" ]]; then
-  echo "Ошибка: не найден файл $INFRA_FILE" >&2
-  return 1 2>/dev/null || exit 1
-fi
-# Проверка, что скрипт подключён из правильного проекта.
-if [[ ! -f "$INFRA_FILE" ]]; then
-  echo "Ошибка: не найден файл $INFRA_FILE" >&2
+# Проверяем расположение инфраструктуры.
+if [[ ! -f "$INFRA_COMPOSE" ]]; then
+  echo "Ошибка: не найден файл $INFRA_COMPOSE" >&2
   return 1 2>/dev/null || exit 1
 fi
 
-# --- даты ---
+# Docker Compose.
+# Используем массив, чтобы корректно обрабатывать пути.
+DC=(docker compose -f "$INFRA_COMPOSE")
+
+# Подключения к базам PostgreSQL.
+PSQLC=("${DC[@]}" exec -T postgres psql -U railway -d catalog)
+PSQLI=("${DC[@]}" exec -T postgres psql -U railway -d inventory)
+PSQLO=("${DC[@]}" exec -T postgres psql -U railway -d orders)
+PSQLP=("${DC[@]}" exec -T postgres psql -U railway -d passengers)
+PSQLPAY=("${DC[@]}" exec -T postgres psql -U railway -d payments)
+
+# Адреса сервисов.
+KC_URL="${KC_URL:-http://localhost:8180}"
+GW_URL="${GW_URL:-http://localhost:8080}"
+PA_URL="${PA_URL:-http://localhost:8087}"
+PAY_URL="${PAY_URL:-http://localhost:8085}"
+
+# RabbitMQ Management API.
+MQ="${MQ:-http://localhost:15672/api}"
+MQ_USER="${MQ_USER:-guest}"
+MQ_PASSWORD="${MQ_PASSWORD:-guest}"
+
+# ============================================================
+# 2. Общие вспомогательные функции
+# ============================================================
+
+# Выполняет docker compose с конфигурацией проекта.
+dc() {
+  "${DC[@]}" "$@"
+}
+
+# Проверка наличия необходимых утилит.
+_require_commands() {
+  local command
+
+  for command in "$@"; do
+    if ! command -v "$command" >/dev/null 2>&1; then
+      echo "Ошибка: не найдена команда $command" >&2
+      return 1
+    fi
+  done
+}
+
+# Проверка обязательных переменных.
+_require_vars() {
+  local name
+
+  for name in "$@"; do
+    if [[ -z "${!name:-}" || "${!name}" == "null" ]]; then
+      echo "Ошибка: переменная $name не задана. Сначала выполни setup_ctx." >&2
+      return 1
+    fi
+  done
+}
+
+# UUID.
+_uuid() {
+  if command -v uuidgen >/dev/null 2>&1; then
+    uuidgen | tr '[:upper:]' '[:lower:]'
+  else
+    cat /proc/sys/kernel/random/uuid
+  fi
+}
+
+# ============================================================
+# 3. PostgreSQL
+# ============================================================
+
+# Примеры:
+#   "${PSQLC[@]}" -c "SELECT * FROM station;"
+#   "${PSQLI[@]}" -c "\dt"
+#   "${PSQLO[@]}" -c "SELECT * FROM orders;"
+
+# ============================================================
+# 4. Дата и время
+# ============================================================
+
+# day [количество дней от сегодня]
+# day       -> сегодня
+# day 1     -> завтра
+# day -1    -> вчера
+
 day() {
-  # day       = сегодня по Минску
-  # day 1     = завтра
-  # day -1    = вчера
-  TZ=Europe/Minsk date -d "${1:-0} days" +%F
+  TZ=Europe/Minsk date -d "+${1:-0} days" +%F
 }
 
-now_utc() {
-  date -u +%Y-%m-%dT%H:%M:%SZ
-}
+# ============================================================
+# 5. Keycloak
+# ============================================================
 
-# --- токены и HTTP-запросы ---
+# kc_token [логин] [пароль]
+#
+# По умолчанию:
+#   kc_token       -> admin/admin
+#   kc_token user user -> обычный пользователь
+
 kc_token() {
-  # kc_token [логин] [пароль]
-  local login="${1:-admin}"
+  local username="${1:-admin}"
   local password="${2:-admin}"
-  local response token
+  local response
+  local token
 
-  response=$(curl -fsS \
-    -X POST "http://localhost:8180/realms/railway/protocol/openid-connect/token" \
-    -d grant_type=password \
-    -d client_id=dev-cli \
-    --data-urlencode "username=$login" \
+  response=$(curl -fsS -X POST \
+    "$KC_URL/realms/railway/protocol/openid-connect/token" \
+    -H 'Content-Type: application/x-www-form-urlencoded' \
+    --data-urlencode 'grant_type=password' \
+    --data-urlencode 'client_id=dev-cli' \
+    --data-urlencode "username=$username" \
     --data-urlencode "password=$password") || {
-    echo "Ошибка: Keycloak недоступен или отклонил запрос" >&2
+    echo "Ошибка: Keycloak недоступен или отклонил запрос." >&2
     return 1
   }
 
-  token=$(jq -er '.access_token' <<<"$response") || {
-    echo "Ошибка: Keycloak не вернул access_token" >&2
+  token=$(jq -er '.access_token // empty' <<<"$response") || {
+    echo "Ошибка получения токена Keycloak:" >&2
+    jq -r '.error_description // .error // .' <<<"$response" >&2
     return 1
   }
 
   printf '%s\n' "$token"
 }
 
+# ============================================================
+# 6. HTTP-запросы
+# ============================================================
+
+# HTTP-код ответа.
+#
+# Пример:
+#   code http://localhost:8080/actuator/health
+
 code() {
-  # code URL [аргументы curl...]
   curl -sS -o /dev/null -w '%{http_code}\n' "$@"
 }
 
+# ------------------------------------------------------------
+# Gateway
+# ------------------------------------------------------------
+
+# gw МЕТОД /api/путь [JSON]
+#
+# Примеры:
+#   gw GET /api/catalog/stations
+#   gw POST /api/order/orders '{"example":true}'
+
 gw() {
-  # gw МЕТОД /api/путь [JSON]
   local method="$1"
   local path="$2"
   local body="${3:-}"
@@ -88,47 +184,61 @@ gw() {
     -sS
     -w '%{stderr}[HTTP %{http_code}]\n'
     -X "$method"
-    "http://localhost:8080$path"
+    "$GW_URL$path"
     -H "Authorization: Bearer $token"
     -H 'Content-Type: application/json'
   )
 
-  if [[ $# -ge 3 ]]; then
-    args+=(--data "$body")
+  if [[ -n "$body" ]]; then
+    args+=(--data-binary "$body")
   fi
 
   curl "${args[@]}"
 }
 
+# ------------------------------------------------------------
+# Passenger Service
+# ------------------------------------------------------------
+
+# pa ЛОГИН ПАРОЛЬ МЕТОД ПУТЬ [JSON]
+#
+# Примеры:
+#   pa user user GET /me
+#   pa user user GET /me/travelers
+
 pa() {
-  # pa ЛОГИН ПАРОЛЬ МЕТОД ПУТЬ [JSON]
-  local login="$1"
+  local username="$1"
   local password="$2"
   local method="$3"
   local path="$4"
   local body="${5:-}"
   local token
 
-  token=$(kc_token "$login" "$password") || return 1
+  token=$(kc_token "$username" "$password") || return 1
 
   local args=(
     -sS
     -w '%{stderr}[HTTP %{http_code}]\n'
     -X "$method"
-    "http://localhost:8087$path"
+    "$PA_URL$path"
     -H "Authorization: Bearer $token"
     -H 'Content-Type: application/json'
   )
 
-  if [[ $# -ge 5 ]]; then
-    args+=(--data "$body")
+  if [[ -n "$body" ]]; then
+    args+=(--data-binary "$body")
   fi
 
   curl "${args[@]}"
 }
 
+# ------------------------------------------------------------
+# Payment Service
+# ------------------------------------------------------------
+
+# payd МЕТОД ПУТЬ [JSON]
+
 payd() {
-  # payd МЕТОД ПУТЬ [JSON]
   local method="$1"
   local path="$2"
   local body="${3:-}"
@@ -140,311 +250,412 @@ payd() {
     -sS
     -w '%{stderr}[HTTP %{http_code}]\n'
     -X "$method"
-    "http://localhost:8085$path"
+    "$PAY_URL$path"
     -H "Authorization: Bearer $token"
     -H 'Content-Type: application/json'
   )
 
-  if [[ $# -ge 3 ]]; then
-    args+=(--data "$body")
+  if [[ -n "$body" ]]; then
+    args+=(--data-binary "$body")
   fi
 
   curl "${args[@]}"
 }
 
-# --- RabbitMQ ---
+# ============================================================
+# 7. RabbitMQ
+# ============================================================
+
+# ------------------------------------------------------------
+# Создание debug-очереди
+# ------------------------------------------------------------
+
 mq_debug_init() {
-  # Создаёт durable debug-очередь и подписывает её на все события.
-  local response
+  # Создаёт очередь debug и привязывает её ко всем событиям.
 
-  response=$(curl -fsS -u guest:guest \
-    -X PUT "$MQ/queues/%2F/debug" \
+  curl -fsS -u "$MQ_USER:$MQ_PASSWORD" -X PUT \
+    "$MQ/queues/%2F/debug" \
     -H 'content-type: application/json' \
-    -d '{"durable":true}') || return 1
+    -d '{"durable":true}' >/dev/null || return 1
 
-  response=$(curl -fsS -u guest:guest \
-    -X POST "$MQ/bindings/%2F/e/railway.events/q/debug" \
+  curl -fsS -u "$MQ_USER:$MQ_PASSWORD" -X POST \
+    "$MQ/bindings/%2F/e/railway.events/q/debug" \
     -H 'content-type: application/json' \
-    -d '{"routing_key":"#"}') || return 1
+    -d '{"routing_key":"#"}' >/dev/null || return 1
 
-  echo "Debug-очередь создана и привязана к railway.events (#)."
+  echo "Debug-очередь создана и привязана к railway.events."
 }
 
+# ------------------------------------------------------------
+# Публикация сообщения
+# ------------------------------------------------------------
+
+# mq_publish ROUTING_KEY 'ТЕЛО-СОБЫТИЯ'
+
 mq_publish() {
-  # mq_publish КЛЮЧ 'ТЕЛО-СТРОКОЙ'
-  local key="$1"
+  local routing_key="$1"
   local body="$2"
 
   jq -n \
-    --arg key "$key" \
+    --arg key "$routing_key" \
     --arg body "$body" \
     '{
-      properties: {
-        content_type: "application/json",
-        delivery_mode: 2
-      },
-      routing_key: $key,
-      payload: $body,
-      payload_encoding: "string"
-    }' |
-    curl -fsS -u guest:guest \
+            properties: {
+                content_type: "application/json",
+                delivery_mode: 2
+            },
+            routing_key: $key,
+            payload: $body,
+            payload_encoding: "string"
+        }' |
+    curl -fsS -u "$MQ_USER:$MQ_PASSWORD" \
       -X POST "$MQ/exchanges/%2F/railway.events/publish" \
       -H 'content-type: application/json' \
       -d @- |
     jq -c .
 }
 
+# ------------------------------------------------------------
+# Генерация и отправка события
+# ------------------------------------------------------------
+
+# ev ROUTING_KEY 'PAYLOAD-JSON'
+#
+# Можно заранее задать MSGID:
+# MSGID=123456 ev order.created '{"orderId":1}'
+
 ev() {
-  # ev КЛЮЧ 'PAYLOAD-JSON'
-  # MSGID можно задать заранее для повторной публикации с тем же ID.
-  local key="$1"
+  local routing_key="$1"
   local payload="$2"
-  local message_id="${MSGID:-$(cat /proc/sys/kernel/random/uuid)}"
-  local timestamp
-  local body
+  local message_id="${MSGID:-$(_uuid)}"
+  local occurred_at
+  local event
 
-  timestamp=$(now_utc) || return 1
+  occurred_at=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
 
-  body=$(jq -nc \
-    --arg id "$message_id" \
-    --arg type "$key" \
-    --arg at "$timestamp" \
-    --argjson payload "$payload" \
-    '{
-      messageId: $id,
-      type: $type,
-      occurredAt: $at,
-      payload: $payload
-    }') || return 1
-
-  mq_publish "$key" "$body"
-}
-
-mq_peek() {
-  # mq_peek [КОЛИЧЕСТВО]
-  # Читает сообщения из debug с requeue: сообщения остаются в очереди.
-  local count="${1:-20}"
-
-  if ! [[ "$count" =~ ^[1-9][0-9]*$ ]]; then
-    echo "Ошибка: количество должно быть положительным числом" >&2
-    return 2
+  if ! jq -e . >/dev/null 2>&1 <<<"$payload"; then
+    echo "Ошибка: payload должен быть корректным JSON." >&2
+    return 1
   fi
 
-  curl -fsS -u guest:guest \
+  event=$(jq -nc \
+    --arg id "$message_id" \
+    --arg type "$routing_key" \
+    --arg time "$occurred_at" \
+    --argjson payload "$payload" \
+    '{
+            messageId: $id,
+            type: $type,
+            occurredAt: $time,
+            payload: $payload
+        }') || return 1
+
+  mq_publish "$routing_key" "$event"
+}
+
+# ------------------------------------------------------------
+# Просмотр сообщений без удаления
+# ------------------------------------------------------------
+
+# mq_peek [КОЛИЧЕСТВО]
+
+mq_peek() {
+  local count="${1:-20}"
+
+  curl -fsS -u "$MQ_USER:$MQ_PASSWORD" \
     -X POST "$MQ/queues/%2F/debug/get" \
     -H 'content-type: application/json' \
     -d "$(jq -nc --argjson count "$count" '{
-      count: $count,
-      ackmode: "ack_requeue_true",
-      encoding: "auto"
-    }')" |
+            count: $count,
+            ackmode: "ack_requeue_true",
+            encoding: "auto"
+        }')" |
     jq -c '
-      if type == "array" then
-        .[] |
-        (.payload |
-          if type == "string" then (fromjson? // .) else . end
-        ) as $body |
-        {
-          key: .routing_key,
-          payload: ($body.payload // $body)
-        }
-      else
-        .
-      end
-    '
+            if type == "array" then
+                .[] | {
+                    key: .routing_key,
+                    payload: (
+                        .payload
+                        | if type == "string"
+                          then (try fromjson catch .)
+                          else .
+                          end
+                    )
+                }
+            else
+                .
+            end
+        '
 }
+
+# ------------------------------------------------------------
+# Очистка debug-очереди
+# ------------------------------------------------------------
 
 mq_purge() {
-  # Удаляет ВСЕ сообщения из debug-очереди.
-  curl -fsS -u guest:guest \
+  curl -fsS -u "$MQ_USER:$MQ_PASSWORD" \
     -X DELETE "$MQ/queues/%2F/debug/contents"
-  echo "Очередь debug очищена."
+  echo
 }
+
+# ------------------------------------------------------------
+# Количество сообщений
+# ------------------------------------------------------------
+
+# mq_count [ИМЯ_ОЧЕРЕДИ]
 
 mq_count() {
-  # mq_count [ИМЯ_ОЧЕРЕДИ]
-  local queue="${1:-debug}"
-
-  curl -fsS -u guest:guest \
-    "$MQ/queues/%2F/$queue" |
-    jq '.messages'
+  curl -fsS -u "$MQ_USER:$MQ_PASSWORD" \
+    "$MQ/queues/%2F/${1:-debug}" |
+    jq -r '.messages // 0'
 }
 
-# --- заказы ---
+# ============================================================
+# 8. Работа с заказами
+# ============================================================
+
+# ------------------------------------------------------------
+# Создание JSON билета
+# ------------------------------------------------------------
+
+# tk ВАГОН МЕСТО ID_ПАССАЖИРА
+
 tk() {
-  # tk ВАГОН МЕСТО ПАССАЖИР
   jq -nc \
     --argjson carriage "$1" \
     --argjson seat "$2" \
     --arg traveler "$3" \
     '{
-      carriageNumber: $carriage,
-      seatNumber: $seat,
-      travelerId: $traveler
-    }'
+            carriageNumber: $carriage,
+            seatNumber: $seat,
+            travelerId: $traveler
+        }'
 }
+
+# ------------------------------------------------------------
+# Создание заказа
+# ------------------------------------------------------------
+
+# mkorder ОТ ДО '[билеты]'
 
 mkorder() {
-  # mkorder ОТ ДО '[билеты]'
-  # Используются переменные ACC и TRIP.
-  if [[ -z "${ACC:-}" || -z "${TRIP:-}" ]]; then
-    echo "Ошибка: сначала выполни setup_ctx" >&2
-    return 1
-  fi
+  _require_vars ACC TRIP || return 1
 
-  local tickets="$3"
-
-  if ! jq -e 'type == "array" and length > 0' <<<"$tickets" >/dev/null; then
-    echo "Ошибка: третий аргумент должен быть непустым JSON-массивом билетов" >&2
-    return 1
-  fi
-
-  local body
-  body=$(jq -nc \
-    --arg account "$ACC" \
-    --argjson trip "$TRIP" \
-    --arg from "$1" \
-    --arg to "$2" \
-    --argjson tickets "$tickets" \
-    '{
-      accountId: $account,
-      tripId: $trip,
-      fromStation: $from,
-      toStation: $to,
-      tickets: $tickets
-    }') || return 1
-
-  gw POST /api/order/orders "$body"
+  gw POST /api/order/orders \
+    "$(jq -nc \
+      --arg account "$ACC" \
+      --argjson trip "$TRIP" \
+      --arg from "$1" \
+      --arg to "$2" \
+      --argjson tickets "$3" \
+      '{
+                accountId: $account,
+                tripId: $trip,
+                fromStation: $from,
+                toStation: $to,
+                tickets: $tickets
+            }')"
 }
+
+# ------------------------------------------------------------
+# Получение статуса заказа
+# ------------------------------------------------------------
+
+# ost ID_ЗАКАЗА
 
 ost() {
-  # ost UUID_ЗАКАЗА
-  gw GET "/api/order/orders/$1" 2>/dev/null | jq -er '.status'
+  gw GET "/api/order/orders/$1" 2>/dev/null |
+    jq -r '.status // "UNKNOWN"'
 }
 
+# ------------------------------------------------------------
+# Ожидание статуса заказа
+# ------------------------------------------------------------
+
+# wait_status ЗАКАЗ ОЖИДАЕМЫЙ_СТАТУС [ТАЙМАУТ_СЕК]
+
 wait_status() {
-  # wait_status ЗАКАЗ СТАТУС [СЕКУНД]
-  local order="$1"
+  local order_id="$1"
   local expected="$2"
   local timeout="${3:-30}"
-  local t0 t1 status=""
+  local start
+  local status="UNKNOWN"
 
-  t0=$(date +%s.%N)
+  start=$(date +%s)
 
-  for ((i = 0; i < timeout * 5; i++)); do
-    status=$(ost "$order" 2>/dev/null) || status=""
+  while (($(date +%s) - start < timeout)); do
+    status=$(ost "$order_id")
 
     if [[ "$status" == "$expected" ]]; then
-      break
+      printf 'Успех: статус %s достигнут за %s с.\n' \
+        "$status" "$(($(date +%s) - start))"
+      return 0
     fi
 
     sleep 0.2
   done
 
-  t1=$(date +%s.%N)
+  printf 'Таймаут: ожидался %s, текущий статус %s.\n' \
+    "$expected" "$status"
 
-  awk \
-    -v a="$t0" \
-    -v b="$t1" \
-    -v s="${status:-UNKNOWN}" \
-    -v e="$expected" \
-    'BEGIN {
-      printf "статус %s, ожидался %s, прошло %.1f с\n", s, e, b-a
-      if (s != e) exit 1
-    }'
+  return 1
 }
 
-# --- тестовые данные ---
+# ============================================================
+# 9. Тестовые пассажиры
+# ============================================================
+
+# ------------------------------------------------------------
+# Создание пассажира
+# ------------------------------------------------------------
+
+# mktr ИМЯ НОМЕР_ДОКУМЕНТА
+
 mktr() {
-  # mktr ИМЯ ДОКУМЕНТ
-  # Создаёт тестового пассажира для пользователя user.
   local first_name="$1"
-  local document="$2"
-  local body
+  local document_number="$2"
+  local response
 
-  body=$(jq -nc \
-    --arg first "$first_name" \
-    --arg document "$document" \
-    '{
-      lastName: "Тестов",
-      firstName: $first,
-      middleName: "Тестович",
-      birthDate: "1985-01-01",
-      phone: "+375291230000",
-      documentType: "PASSPORT_RB",
-      documentNumber: $document
-    }') || return 1
+  response=$(pa user user POST /me/travelers \
+    "$(jq -nc \
+      --arg first "$first_name" \
+      --arg document "$document_number" \
+      '{
+                lastName: "Тестов",
+                firstName: $first,
+                middleName: "Тестович",
+                birthDate: "1985-01-01",
+                phone: "+375291230000",
+                documentType: "PASSPORT_RB",
+                documentNumber: $document
+            }')") || return 1
 
-  pa user user POST /me/travelers "$body" |
-    jq -er '.id'
+  jq -er '.id // empty' <<<"$response" || {
+    echo "Не удалось создать пассажира. Ответ сервиса:" >&2
+    jq . <<<"$response" >&2 2>/dev/null || echo "$response" >&2
+    return 1
+  }
 }
+
+# ============================================================
+# 10. Подготовка контекста тестирования
+# ============================================================
+
+# setup_ctx [ДНЕЙ_ВПЕРЁД]
+#
+# Подготавливает:
+#   ACC     - ID учётной записи
+#   TRIP    - ID рейса Минск-Брест
+#   T_SELF  - ID текущего пользователя
+#   T_WIFE  - ID Марии
+#   T_KID   - ID Анны
+#   P       - массив из шести тестовых пассажиров
 
 setup_ctx() {
-  # setup_ctx [ДНЕЙ_ВПЕРЁД]
-  # Выбирает рейс Минск-Брест и подготавливает тестовых пассажиров.
-  local d="${1:-2}"
-  local route_response trip_response traveler_response
-  local route_id trip_date id i
-  local names=(Алексей Борис Виктор Георгий Денис Егор)
+  local days="${1:-2}"
+  local route_id
+  local trips
+  local travelers
+  local i
+  local id
 
-  if ! [[ "$d" =~ ^-?[0-9]+$ ]]; then
-    echo "Ошибка: количество дней должно быть целым числом" >&2
-    return 2
-  fi
+  local names=(
+    Алексей
+    Борис
+    Виктор
+    Георгий
+    Денис
+    Егор
+  )
 
-  trip_date=$(day "$d") || return 1
+  echo "Получаю маршрут MIN-BRS-1..."
 
-  route_response=$(gw GET /api/catalog/routes 2>/dev/null) || return 1
-
-  route_id=$(jq -er '
-    [.[] | select(.code == "MIN-BRS-1") | .id] | first
-  ' <<<"$route_response") || {
-    echo "Ошибка: маршрут MIN-BRS-1 не найден" >&2
+  route_id=$(
+    gw GET /api/catalog/routes 2>/dev/null |
+      jq -er '.[] | select(.code == "MIN-BRS-1") | .id' |
+      head -n 1
+  ) || {
+    echo "Ошибка: маршрут MIN-BRS-1 не найден." >&2
     return 1
   }
 
-  trip_response=$(gw GET \
-    "/api/catalog/trips?routeId=$route_id&from=$trip_date&to=$trip_date" \
+  echo "Ищу рейс на $(day "$days")..."
+
+  trips=$(gw GET \
+    "/api/catalog/trips?routeId=$route_id&from=$(day "$days")&to=$(day "$days")" \
     2>/dev/null) || return 1
 
-  TRIP=$(jq -er '.content[0].id // empty' <<<"$trip_response") || {
-    echo "Ошибка: на $trip_date нет доступных рейсов Минск-Брест" >&2
+  TRIP=$(jq -er '.content[0].id // empty' <<<"$trips") || {
+    echo "Ошибка: на $(day "$days") не найден рейс MIN-BRS-1." >&2
     return 1
   }
 
-  ACC=$(pa user user GET /me 2>/dev/null | jq -er '.id') || {
-    echo "Ошибка: не удалось получить учётную запись пользователя user" >&2
+  echo "Получаю учётную запись и пассажиров..."
+
+  ACC=$(pa user user GET /me 2>/dev/null |
+    jq -er '.id // empty') || {
+    echo "Ошибка: не удалось получить учётную запись user." >&2
     return 1
   }
 
-  traveler_response=$(pa user user GET /me/travelers 2>/dev/null) || return 1
+  travelers=$(pa user user GET /me/travelers 2>/dev/null) || return 1
 
-  T_SELF=$(jq -r '[.[] | select(.self == true) | .id] | first // empty' <<<"$traveler_response")
-  T_WIFE=$(jq -r '[.[] | select(.firstName == "Мария") | .id] | first // empty' <<<"$traveler_response")
-  T_KID=$(jq -r '[.[] | select(.firstName == "Анна") | .id] | first // empty' <<<"$traveler_response")
+  T_SELF=$(jq -r \
+    '.[] | select(.self == true) | .id' \
+    <<<"$travelers" | head -n 1)
+
+  T_WIFE=$(jq -r \
+    '.[] | select(.firstName == "Мария") | .id' \
+    <<<"$travelers" | head -n 1)
+
+  T_KID=$(jq -r \
+    '.[] | select(.firstName == "Анна") | .id' \
+    <<<"$travelers" | head -n 1)
+
+  # Создаём шесть тестовых пассажиров,
+  # если они ещё не существуют.
 
   P=()
 
   for i in 1 2 3 4 5 6; do
+
     id=$(jq -r \
       --arg document "TS000000$i" \
-      '[.[] | select(.documentNumber == $document) | .id] | first // empty' \
-      <<<"$traveler_response")
+      '.[] | select(.documentNumber == $document) | .id' \
+      <<<"$travelers" | head -n 1)
 
-    if [[ -z "$id" ]]; then
+    if [[ -z "$id" || "$id" == "null" ]]; then
+
       id=$(mktr "${names[$((i - 1))]}" "TS000000$i") || {
-        echo "Ошибка: не удалось создать тестового пассажира TS000000$i" >&2
+        echo "Ошибка создания тестового пассажира TS000000$i." >&2
         return 1
       }
+
+      # Обновляем список после создания пассажира.
+      travelers=$(pa user user GET /me/travelers 2>/dev/null) || return 1
     fi
 
     P+=("$id")
   done
 
-  echo "Рейс: $TRIP ($trip_date)"
-  echo "Учётная запись: $ACC"
-  echo "Я: ${T_SELF:-не найден}"
-  echo "Жена: ${T_WIFE:-не найдена}"
-  echo "Дочь: ${T_KID:-не найдена}"
-  echo "Тестовых пассажиров: ${#P[@]}"
+  echo
+  echo "Контекст подготовлен:"
+  echo "  Проект:     $RAILWAY_HOME"
+  echo "  Рейс:       $TRIP ($(day "$days"))"
+  echo "  Учётка:     $ACC"
+  echo "  Я:          ${T_SELF:-не найден}"
+  echo "  Жена:       ${T_WIFE:-не найдена}"
+  echo "  Дочь:       ${T_KID:-не найдена}"
+  echo "  Тестовых:   ${#P[@]}"
 }
+
+# ============================================================
+# 11. Проверка окружения
+# ============================================================
+
+_require_commands curl jq date docker || return 1
+
+echo "Railway Tickets dev.sh загружен."
+echo "Корень проекта: $RAILWAY_HOME"
+echo "Инфраструктура: $INFRA_COMPOSE"
+echo

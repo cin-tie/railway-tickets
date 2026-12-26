@@ -37,4 +37,16 @@ public final class SagaMessages {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record FailedEvent(String messageId, Failed payload) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Refunded(UUID orderId, java.math.BigDecimal amount) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record RefundedEvent(String messageId, Refunded payload) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record TripCancelled(Long tripId) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record TripCancelledEvent(String messageId, TripCancelled payload) {}
 }

@@ -34,6 +34,9 @@ public class OrderEvents {
 
     public record RefundRequested(UUID orderId, BigDecimal amount, String currency, String reason) {}
 
+    /** Контракт с notification-service: orderId, accountId, email, amount, currency. */
+    public record Refunded(UUID orderId, UUID accountId, String email, BigDecimal amount, String currency) {}
+
     private final OutboxService outbox;
     private final RailwayProperties props;
 
@@ -63,8 +66,17 @@ public class OrderEvents {
                 new Cancelled(o.getId(), o.getAccountId(), o.getContactEmail(), o.getCancelReason()));
     }
 
+    /** Возврат на полную сумму заказа (компенсация сагой). */
     public void refundRequested(PurchaseOrder o, String reason) {
-        outbox.add(Events.ORDER_REFUND_REQUESTED,
-                new RefundRequested(o.getId(), o.getTotalAmount(), o.getCurrency(), reason));
+        refundRequested(o, o.getTotalAmount(), reason);
+    }
+
+    public void refundRequested(PurchaseOrder o, BigDecimal amount, String reason) {
+        outbox.add(Events.ORDER_REFUND_REQUESTED, new RefundRequested(o.getId(), amount, o.getCurrency(), reason));
+    }
+
+    public void refunded(PurchaseOrder o, BigDecimal amount) {
+        outbox.add(Events.ORDER_REFUNDED,
+                new Refunded(o.getId(), o.getAccountId(), o.getContactEmail(), amount, o.getCurrency()));
     }
 }

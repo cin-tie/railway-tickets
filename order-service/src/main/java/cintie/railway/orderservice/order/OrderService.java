@@ -44,6 +44,7 @@ public class OrderService {
     private final OrderTransitions transitions;
     private final OrderEvents events;
     private final OrderQueryService query;
+    private final RefundPolicy refundPolicy;
     private final TransactionTemplate tx;
     private final RailwayProperties props;
 
@@ -105,19 +106,41 @@ public class OrderService {
         return query.get(id);
     }
 
-    /** Отмена администратором. Пока только до оплаты; возврат оплаченного заказа появится на следующем этапе. */
-    public OrderDto.Response cancel(UUID id, Jwt jwt) {
+    /**
+     * Отмена администратором.
+     * PENDING и RESERVED отменяются сразу (деньги ещё не списаны или будут возвращены сагой),
+     * CONFIRMED уходит в возврат по правилам RefundPolicy, force=true возвращает 100% всегда.
+     */
+    public OrderDto.Response cancel(UUID id, Jwt jwt, boolean force) {
         String actor = Actors.of(jwt);
         tx.executeWithoutResult(status -> {
             PurchaseOrder o = orders.findForUpdate(id).orElseThrow(() -> ApiException.notFound("Заказ", id));
             switch (o.getStatus()) {
                 case PENDING, RESERVED -> transitions.cancel(o, "BY_ADMIN", actor);
-                case CONFIRMED, REFUND_PENDING -> throw ApiException.conflict(
-                        "Возврат оплаченного заказа появится на следующем этапе разработки");
+                case CONFIRMED -> {
+                    RefundPolicy.Result r = refundPolicy.calculate(
+                            o.getTotalAmount(), o.getDepartureAt(), Instant.now(), force);
+                    if (!r.allowed()) {
+                        throw ApiException.unprocessable(r.message());
+                    }
+                    transitions.requestRefund(o, r.amount(), force ? "BY_ADMIN_FORCED" : "BY_ADMIN", actor);
+                }
+                case REFUND_PENDING -> throw ApiException.conflict(
+                        "Возврат уже оформлен и ожидает платёжный сервис");
                 default -> throw ApiException.conflict("Заказ уже закрыт, его статус: " + o.getStatus());
             }
         });
         return query.get(id);
+    }
+
+    /** Сколько вернётся, если отменить заказ сейчас. Ничего не меняет. */
+    public RefundPolicy.Result refundPreview(UUID id, boolean force) {
+        PurchaseOrder o = orders.findById(id).orElseThrow(() -> ApiException.notFound("Заказ", id));
+        if (o.getStatus() != OrderStatus.CONFIRMED) {
+            throw ApiException.conflict("Возврат возможен только для оплаченного заказа (CONFIRMED), сейчас: "
+                    + o.getStatus());
+        }
+        return refundPolicy.calculate(o.getTotalAmount(), o.getDepartureAt(), Instant.now(), force);
     }
 
     private UUID persist(OrderDto.CreateRequest req, String actor, PassengerClient.Resolved resolved,

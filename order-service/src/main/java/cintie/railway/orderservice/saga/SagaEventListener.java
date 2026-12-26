@@ -44,6 +44,14 @@ public class SagaEventListener {
                 var e = json.read(body, SagaMessages.FailedEvent.class);
                 saga.onPaymentFailed(e.messageId(), e.payload());
             }
+            case Events.PAYMENT_REFUNDED -> {
+                var e = json.read(body, SagaMessages.RefundedEvent.class);
+                saga.onPaymentRefunded(e.messageId(), e.payload());
+            }
+            case Events.TRIP_CANCELLED -> {
+                var e = json.read(body, SagaMessages.TripCancelledEvent.class);
+                saga.onTripCancelled(e.messageId(), e.payload());
+            }
             default -> log.warn("Неизвестный routing key {}, сообщение пропущено", key);
         }
     }

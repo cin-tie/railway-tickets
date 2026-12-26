@@ -183,6 +183,64 @@ public class OrderSagaService {
         });
     }
 
+    /**
+     * Деньги возвращены. Заказ в REFUND_PENDING становится REFUNDED. Для заказов, закрытых раньше
+     * (возврат за оплату отменённого заказа), статус не меняется: возврат там был компенсацией.
+     */
+    @Transactional
+    public void onPaymentRefunded(String messageId, SagaMessages.Refunded p) {
+        UUID orderId = requireOrderId(p == null ? null : p.orderId());
+        if (!idem.firstTime(messageId, CONSUMER)) {
+            return;
+        }
+        PurchaseOrder o = lock(orderId);
+        if (o == null) {
+            return;
+        }
+        if (o.getStatus() == OrderStatus.REFUND_PENDING) {
+            java.math.BigDecimal amount = p.amount() != null ? p.amount() : o.getRefundAmount();
+            transitions.completeRefund(o, amount, PAYMENT);
+        } else {
+            log.info("payment.refunded для заказа {} в статусе {} проигнорирован", orderId, o.getStatus());
+        }
+    }
+
+    /**
+     * Рейс отменён в каталоге. Неоплаченные заказы отменяются, оплаченные получают возврат 100%.
+     * Заказы блокируются по одному в порядке id, поэтому конкурирующие обработчики не зайдут в тупик.
+     */
+    @Transactional
+    public void onTripCancelled(String messageId, SagaMessages.TripCancelled p) {
+        if (p == null || p.tripId() == null) {
+            throw new IllegalArgumentException("В событии trip.cancelled нет tripId");
+        }
+        if (!idem.firstTime(messageId, CONSUMER)) {
+            return;
+        }
+        List<UUID> ids = orders.findIdsByTrip(p.tripId(), java.util.EnumSet.of(
+                OrderStatus.PENDING, OrderStatus.RESERVED, OrderStatus.CONFIRMED));
+        int cancelled = 0;
+        int refunds = 0;
+        for (UUID id : ids) {
+            PurchaseOrder o = lock(id);
+            if (o == null) {
+                continue;
+            }
+            switch (o.getStatus()) {
+                case PENDING, RESERVED -> {
+                    transitions.cancel(o, "TRIP_CANCELLED", "catalog-service");
+                    cancelled++;
+                }
+                case CONFIRMED -> {
+                    transitions.requestRefund(o, o.getTotalAmount(), "TRIP_CANCELLED", "catalog-service");
+                    refunds++;
+                }
+                default -> { }
+            }
+        }
+        log.info("Рейс {} отменён: заказов отменено {}, возвратов запрошено {}", p.tripId(), cancelled, refunds);
+    }
+
     // ---------- внутренние методы ----------
 
     private void confirm(PurchaseOrder o) {

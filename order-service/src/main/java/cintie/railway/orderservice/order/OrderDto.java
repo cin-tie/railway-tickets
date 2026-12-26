@@ -31,6 +31,9 @@ public final class OrderDto {
             @NotEmpty(message = "выберите хотя бы одного пассажира")
             @Size(max = 20) List<@Valid TicketItem> tickets) {}
 
+    /** force: принудительный возврат 100% (только администратор). Тело запроса необязательно. */
+    public record CancelRequest(Boolean force) {}
+
     public record StationView(String code, String name) {}
 
     public record TicketView(UUID id, String ticketNumber, int carriageNumber, int seatNumber,

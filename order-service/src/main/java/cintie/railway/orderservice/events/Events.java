@@ -20,6 +20,9 @@ public final class Events {
     public static final String SEATS_EXPIRED = "seats.expired";
     public static final String PAYMENT_COMPLETED = "payment.completed";
     public static final String PAYMENT_FAILED = "payment.failed";
+    public static final String PAYMENT_REFUNDED = "payment.refunded";
+    public static final String TRIP_CANCELLED = "trip.cancelled";
+    public static final String ORDER_REFUNDED = "order.refunded";
 
     public static final String SAGA_QUEUE = "order.saga-events";
     public static final String SAGA_DEAD_QUEUE = "order.saga-events.dead";

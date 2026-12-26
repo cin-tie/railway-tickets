@@ -22,4 +22,8 @@ public interface OrderRepository extends JpaRepository<PurchaseOrder, UUID>, Jpa
 
     @Query("SELECT o.id FROM PurchaseOrder o WHERE o.status = :status AND o.expiresAt < :now ORDER BY o.expiresAt")
     List<UUID> findExpiredIds(@Param("status") OrderStatus status, @Param("now") Instant now, Pageable limit);
+
+    /** Заказы рейса в указанных статусах; сортировка по id задаёт единый порядок блокировок. */
+    @Query("SELECT o.id FROM PurchaseOrder o WHERE o.tripId = :tripId AND o.status IN :statuses ORDER BY o.id")
+    List<UUID> findIdsByTrip(@Param("tripId") Long tripId, @Param("statuses") java.util.Collection<OrderStatus> statuses);
 }

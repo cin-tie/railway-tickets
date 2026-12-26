@@ -48,3 +48,7 @@ railway:
   hold-minutes: 10             # сколько удерживаются места до оплаты
   pending-timeout-minutes: 2   # сколько ждём ответ inventory
   max-tickets-per-order: 4
+  refund:
+    full-hours: 24         # за столько часов и раньше возвращается 100%
+    min-hours: 3           # меньше этого возврат запрещён
+    partial-percent: 70    # процент между min-hours и full-hours

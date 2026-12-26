@@ -1,5 +1,6 @@
 package cintie.railway.orderservice.order;
 
+import java.math.BigDecimal;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
@@ -38,12 +39,28 @@ public class OrderTransitions {
         o.setStatus(to);
     }
 
-    /** Отмена: статус, билеты и событие order.cancelled (по нему inventory освободит места). */
+    /** Отмена неоплаченного заказа: статус, билеты и событие order.cancelled (по нему inventory освободит места). */
     public void cancel(PurchaseOrder o, String reason, String actor) {
         move(o, OrderStatus.CANCELLED, reason, actor);
         o.setCancelReason(reason);
         o.setExpiresAt(null);
         tickets.updateStatus(o.getId(), TicketStatus.CANCELLED);
         events.cancelled(o);
+    }
+
+    /** Возврат оплаченного заказа: статус REFUND_PENDING, сумма фиксируется, платёжному сервису уходит запрос. */
+    public void requestRefund(PurchaseOrder o, BigDecimal amount, String reason, String actor) {
+        move(o, OrderStatus.REFUND_PENDING, reason, actor);
+        o.setCancelReason(reason);
+        o.setRefundAmount(amount);
+        events.refundRequested(o, amount, reason);
+    }
+
+    /** Платёжный сервис вернул деньги: билеты аннулируются, места освободятся по order.refunded, придёт письмо. */
+    public void completeRefund(PurchaseOrder o, BigDecimal amount, String actor) {
+        move(o, OrderStatus.REFUNDED, "деньги возвращены: " + amount, actor);
+        o.setRefundAmount(amount);
+        tickets.updateStatus(o.getId(), TicketStatus.REFUNDED);
+        events.refunded(o, amount);
     }
 }

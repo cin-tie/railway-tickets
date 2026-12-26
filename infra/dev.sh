@@ -13,10 +13,10 @@
 
 # Определяем абсолютный путь к корню проекта.
 # Можно переопределить через RAILWAY_HOME до подключения скрипта.
-if [[ -n "${RAILWAY_HOME:-}" ]]; then
-  RAILWAY_HOME="$(cd -- "$RAILWAY_HOME" && pwd -P)" || return 1 2>/dev/null || exit 1
-else
-  RAILWAY_HOME="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)" || return 1 2>/dev/null || exit 1
+# Корень проекта: из RAILWAY_HOME, если там верный путь, иначе по расположению этого файла.
+# readlink вместо cd: у некоторых оболочек cd печатает путь в stdout и портит значение.
+if [[ -z "${RAILWAY_HOME:-}" || ! -f "$RAILWAY_HOME/infra/docker-compose.infra.yml" ]]; then
+  RAILWAY_HOME="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
 fi
 
 INFRA_COMPOSE="$RAILWAY_HOME/infra/docker-compose.infra.yml"
@@ -659,3 +659,47 @@ echo "Railway Tickets dev.sh загружен."
 echo "Корень проекта: $RAILWAY_HOME"
 echo "Инфраструктура: $INFRA_COMPOSE"
 echo
+
+# ============================================================
+# 12. Совместимость с пошаговыми инструкциями
+# ============================================================
+
+# В инструкциях базы вызываются как $PSQLI -c "...", поэтому здесь это строки, а не массивы.
+# (Работает, пока в пути проекта нет пробелов.)
+unset PSQLC PSQLI PSQLO PSQLP PSQLPAY
+_dcs="${DC[*]}"
+PSQLC="$_dcs exec -T postgres psql -U railway -d catalog"
+PSQLI="$_dcs exec -T postgres psql -U railway -d inventory"
+PSQLO="$_dcs exec -T postgres psql -U railway -d orders"
+PSQLP="$_dcs exec -T postgres psql -U railway -d passengers"
+PSQLPAY="$_dcs exec -T postgres psql -U railway -d payments"
+PSQLN="$_dcs exec -T postgres psql -U railway -d notifications"
+
+uuid() { _uuid; }
+
+# --- Mailpit ---
+MAILPIT="${MAILPIT:-http://localhost:8025/api/v1}"
+mail_clear() { curl -s -X DELETE "$MAILPIT/messages" -o /dev/null -w "очистка Mailpit: %{http_code}\n"; }
+mail_count() { curl -s "$MAILPIT/messages" | jq .total; }
+mail_list()  { curl -s "$MAILPIT/messages?limit=${1:-10}" | jq -r '.messages[] | "\(.Created[0:19])  \(.To[0].Address)  \(.Subject)"'; }
+mail_last()  { curl -s "$MAILPIT/message/latest" | jq -r '"От:   \(.From.Address)\nКому: \(.To[0].Address)\nТема: \(.Subject)\n\n\(.Text)"'; }
+mail_ids()   { curl -s -G "$MAILPIT/search" --data-urlencode "query=to:$1" | jq -r '.messages[].ID'; }
+mail_to()    { curl -s -G "$MAILPIT/search" --data-urlencode "query=to:$1" | jq '.messages | length'; }
+
+wait_notif() {   # wait_notif ЗАКАЗ ВИД СТАТУС [секунд]
+  local s
+  for _ in $(seq 1 $(( ${4:-30} * 2 ))); do
+    s=$($PSQLN -t -A -c "SELECT status FROM notification WHERE order_id='$1' AND kind='$2';")
+    [ "$s" = "$3" ] && break; sleep 0.5
+  done
+  echo "письмо $2: ${s:-нет}"
+}
+
+# синтетическое событие order.confirmed: fake_confirmed ЗАКАЗ EMAIL
+fake_confirmed() {
+  ev order.confirmed "$(jq -nc --arg o "$1" --arg e "$2" '{orderId:$o,accountId:"11111111-1111-1111-1111-111111111111",email:$e,
+    trainNumber:"701",fromStation:"Минск-Пассажирский",toStation:"Барановичи-Центральные",
+    departureAt:"2027-01-10T03:00:00Z",totalAmount:21.75,currency:"BYN",
+    tickets:[{ticketNumber:"BY27010100000001",carriage:5,seat:12,carriageType:"COUPE",passenger:"Тестов Тест Тестович",price:14.50},
+             {ticketNumber:"BY27010100000002",carriage:5,seat:13,carriageType:"COUPE",passenger:"Тестова Анна Тестовна",price:7.25}]}')"
+}

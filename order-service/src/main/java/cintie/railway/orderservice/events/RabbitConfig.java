@@ -48,7 +48,8 @@ public class RabbitConfig {
     public Declarables sagaBindings(TopicExchange railwayEvents, DirectExchange deadLetterExchange) {
         List<Declarable> list = new ArrayList<>();
         for (String key : List.of(Events.SEATS_RESERVED, Events.SEATS_REJECTED, Events.SEATS_EXPIRED,
-                Events.PAYMENT_COMPLETED, Events.PAYMENT_FAILED)) {
+                Events.PAYMENT_COMPLETED, Events.PAYMENT_FAILED,
+                Events.PAYMENT_REFUNDED, Events.TRIP_CANCELLED)) {
             list.add(BindingBuilder.bind(sagaQueue()).to(railwayEvents).with(key));
         }
         list.add(BindingBuilder.bind(sagaDeadQueue()).to(deadLetterExchange).with(DEAD_KEY));

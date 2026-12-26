@@ -1,0 +1,106 @@
+/* ============================================================
+   1. Базовая палитра. Не зависит ни от темы, ни от приложения.
+   Опорные цвета из референса: slate-600, teal-500, punch-500, warm-500.
+   Дополнительные: moss (успех), plum (возврат), cream и warm-ink (основное приложение).
+   ============================================================ */
+:root {
+  --slate-50:#F3F4F7;  --slate-100:#E6E9EE; --slate-200:#CDD2DB; --slate-300:#A9B0BE; --slate-400:#7C8596;
+  --slate-500:#5B6475; --slate-600:#444C5C; --slate-700:#373E4C; --slate-800:#2A303B; --slate-900:#1D2129; --slate-950:#14171D;
+
+  --teal-50:#F1F7F7;   --teal-100:#E0EDEC;  --teal-200:#C3DAD9;  --teal-300:#A4C8C6; --teal-400:#8FB8B6;
+  --teal-500:#78A5A3;  --teal-600:#5E8B89;  --teal-700:#4A706E;  --teal-800:#3B5857;
+
+  --punch-50:#FCF3F2;  --punch-100:#F8E3E2; --punch-200:#F0C6C4; --punch-300:#E6A3A1; --punch-400:#DA7F7C;
+  --punch-500:#CE5A57; --punch-600:#B84845; --punch-700:#953836; --punch-800:#732C2B;
+
+  --warm-50:#FDF9F1;   --warm-100:#FAF0DC;  --warm-200:#F6E6C8;  --warm-300:#F0D6A8; --warm-400:#E8C282;
+  --warm-500:#E1B16A;  --warm-600:#C79448;  --warm-700:#9C7134;  --warm-800:#78562A;
+
+  --moss-50:#F3F8F5;   --moss-100:#E6F0E9;  --moss-200:#CFE1D5;  --moss-300:#AECBB6; --moss-400:#86B393;
+  --moss-500:#5E9470;  --moss-600:#4A7B5B;  --moss-700:#3C6249;
+
+  --plum-100:#EEE7EF;  --plum-300:#C1AAC4;  --plum-400:#A387A7;  --plum-600:#765B7B;  --plum-700:#5D4763;
+
+  --cream-50:#FFFDF9;  --cream-100:#FBF7F0; --cream-200:#F3ECE0; --cream-300:#E7DDCC; --cream-400:#D5C8B2;
+  --ink-warm-900:#1B1718; --ink-warm-800:#262021; --ink-warm-700:#2E2728; --ink-warm-600:#3A3234; --ink-warm-500:#4B4143;
+}
+
+/* ============================================================
+   2. Статусные тона. Зависят только от темы, одинаковы в обоих приложениях.
+   fg: текст, bg: подложка плашки, fill: заливка (полосы, точки).
+   ============================================================ */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --t-ok-fg:var(--moss-700);   --t-ok-bg:var(--moss-100);   --t-ok-fill:var(--moss-500);
+  --t-info-fg:var(--teal-700); --t-info-bg:var(--teal-100); --t-info-fill:var(--teal-500);
+  --t-warn-fg:var(--warm-800); --t-warn-bg:var(--warm-100); --t-warn-fill:var(--warm-500);
+  --t-bad-fg:var(--punch-700); --t-bad-bg:var(--punch-100); --t-bad-fill:var(--punch-500);
+  --t-plum-fg:var(--plum-700); --t-plum-bg:var(--plum-100); --t-plum-fill:var(--plum-600);
+  --t-neutral-fg:var(--slate-600); --t-neutral-bg:var(--slate-100); --t-neutral-fill:var(--slate-400);
+  --shadow:0 1px 2px rgba(29,33,41,.06), 0 6px 18px rgba(29,33,41,.05);
+  --overlay:rgba(20,23,29,.5);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --t-ok-fg:var(--moss-300);   --t-ok-bg:rgba(94,148,112,.22);   --t-ok-fill:var(--moss-400);
+  --t-info-fg:var(--teal-300); --t-info-bg:rgba(120,165,163,.22); --t-info-fill:var(--teal-500);
+  --t-warn-fg:var(--warm-400); --t-warn-bg:rgba(225,177,106,.18); --t-warn-fill:var(--warm-500);
+  --t-bad-fg:var(--punch-300); --t-bad-bg:rgba(206,90,87,.22);    --t-bad-fill:var(--punch-500);
+  --t-plum-fg:var(--plum-300); --t-plum-bg:rgba(163,135,167,.22); --t-plum-fill:var(--plum-400);
+  --t-neutral-fg:var(--slate-300); --t-neutral-bg:rgba(169,176,190,.14); --t-neutral-fill:var(--slate-400);
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+  --overlay:rgba(0,0,0,.6);
+}
+
+/* ============================================================
+   3. АДМИНКА: холодная. Тёмно-синяя боковая панель, акцент бриз.
+   ============================================================ */
+:root[data-app="admin"][data-theme="light"] {
+  --bg:var(--slate-50);  --panel:#FFFFFF;  --panel-2:#F8F9FB;
+  --line:var(--slate-100); --line-strong:var(--slate-200);
+  --text:var(--slate-900); --muted:var(--slate-500);
+  --primary:var(--slate-600); --primary-hover:var(--slate-700); --on-primary:#FFFFFF;
+  --link:var(--teal-700); --accent:var(--teal-500); --accent-soft:var(--teal-100); --ring:rgba(120,165,163,.45);
+  --danger-btn:var(--punch-600); --danger-btn-hover:var(--punch-700);
+  --side-bg:var(--slate-800); --side-text:var(--slate-100); --side-muted:var(--slate-400);
+  --side-hover:rgba(255,255,255,.06); --side-active-bg:rgba(120,165,163,.22); --side-active-fg:var(--teal-200);
+  --chart-bar:var(--teal-500);
+}
+:root[data-app="admin"][data-theme="dark"] {
+  --bg:var(--slate-950); --panel:var(--slate-900); --panel-2:#20252E;
+  --line:#2B313D; --line-strong:#3A4252;
+  --text:var(--slate-100); --muted:#9AA3B2;
+  --primary:var(--teal-400); --primary-hover:var(--teal-300); --on-primary:var(--slate-950);
+  --link:var(--teal-300); --accent:var(--teal-400); --accent-soft:rgba(120,165,163,.18); --ring:rgba(143,184,182,.5);
+  --danger-btn:var(--punch-500); --danger-btn-hover:var(--punch-600);
+  --side-bg:#101318; --side-text:var(--slate-200); --side-muted:var(--slate-400);
+  --side-hover:rgba(255,255,255,.05); --side-active-bg:rgba(143,184,182,.16); --side-active-fg:var(--teal-300);
+  --chart-bar:var(--teal-400);
+}
+
+/* ============================================================
+   4. ОСНОВНОЕ ПРИЛОЖЕНИЕ (пассажирское и мобильное): тёплая. Крем, пунш, золотистый акцент.
+   Подключится атрибутом data-app="main"; компоненты те же, меняются только значения.
+   ============================================================ */
+:root[data-app="main"][data-theme="light"] {
+  --bg:var(--cream-100); --panel:var(--cream-50); --panel-2:#F8F2E8;
+  --line:var(--cream-300); --line-strong:var(--cream-400);
+  --text:var(--slate-900); --muted:var(--slate-500);
+  --primary:var(--punch-600); --primary-hover:var(--punch-700); --on-primary:#FFFFFF;
+  --link:var(--punch-700); --accent:var(--warm-500); --accent-soft:var(--warm-100); --ring:rgba(225,177,106,.55);
+  --danger-btn:var(--punch-800); --danger-btn-hover:#5A2221;
+  --side-bg:var(--slate-800); --side-text:var(--slate-100); --side-muted:var(--slate-400);
+  --side-hover:rgba(255,255,255,.06); --side-active-bg:rgba(225,177,106,.2); --side-active-fg:var(--warm-300);
+  --chart-bar:var(--warm-500);
+}
+:root[data-app="main"][data-theme="dark"] {
+  --bg:var(--ink-warm-900); --panel:var(--ink-warm-800); --panel-2:var(--ink-warm-700);
+  --line:var(--ink-warm-600); --line-strong:var(--ink-warm-500);
+  --text:#F1ECE4; --muted:#B5A9A6;
+  --primary:var(--punch-400); --primary-hover:var(--punch-300); --on-primary:var(--ink-warm-900);
+  --link:var(--punch-300); --accent:var(--warm-500); --accent-soft:rgba(225,177,106,.16); --ring:rgba(225,177,106,.5);
+  --danger-btn:var(--punch-600); --danger-btn-hover:var(--punch-700);
+  --side-bg:#141011; --side-text:#F1ECE4; --side-muted:#B5A9A6;
+  --side-hover:rgba(255,255,255,.05); --side-active-bg:rgba(225,177,106,.16); --side-active-fg:var(--warm-400);
+  --chart-bar:var(--warm-500);
+}

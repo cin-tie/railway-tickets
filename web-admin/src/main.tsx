@@ -5,7 +5,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 import { ApiError } from './api'
 import { initAuth, isAdmin, logout, username } from './auth'
-import './styles.css'
+import ThemeToggle from './ThemeToggle'
+import './styles/palette.css'
+import './styles/base.css'
 
 const root = createRoot(document.getElementById('root')!)
 
@@ -30,6 +32,7 @@ function Fullscreen({ title, text, action }: { title: string; text: string; acti
             Выйти
           </button>
         )}
+        <ThemeToggle />
       </div>
     </div>
   )

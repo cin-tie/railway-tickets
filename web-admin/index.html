@@ -1,9 +1,19 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-app="admin" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Railway Admin</title>
+    <title>Railway: администрирование</title>
+    <script>
+      // Тема применяется до первой отрисовки, чтобы не было вспышки не той темы.
+      // По умолчанию светлая; системная тема браузера не учитывается.
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.getItem('railway-theme') === 'dark' ? 'dark' : 'light'
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light'
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

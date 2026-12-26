@@ -101,3 +101,112 @@ export interface Notification {
   sentAt: string | null
   createdAt: string
 }
+
+export interface Traveler {
+  id: string
+  accountId: string
+  self: boolean
+  lastName: string
+  firstName: string
+  middleName: string
+  fullName: string
+  birthDate: string
+  phone: string
+  documentType: string
+  documentNumber: string
+}
+
+export interface TravelerInput {
+  lastName: string
+  firstName: string
+  middleName: string
+  birthDate: string
+  phone: string
+  documentType: string
+  documentNumber: string
+}
+
+export interface Account {
+  id: string
+  email: string
+  hasLogin: boolean
+  active: boolean
+  createdAt: string
+  travelers: Traveler[]
+}
+
+export interface StationFull {
+  id: number
+  code: string
+  name: string
+  city: string
+  timezone: string
+}
+
+export interface TripSearchResult {
+  tripId: number
+  routeCode: string
+  trainNumber: string
+  trainName: string | null
+  from: Station
+  to: Station
+  fromOrder: number
+  toOrder: number
+  departureAt: string
+  arrivalAt: string
+  distanceKm: number
+  prices: Record<string, number>
+}
+
+export interface TypeAvailability {
+  carriageType: string
+  total: number
+  free: number
+}
+
+export interface Availability {
+  tripId: number
+  status: string
+  totalSeats: number
+  freeSeats: number
+  byType: TypeAvailability[]
+}
+
+export interface CarriageSeats {
+  carriageNumber: number
+  carriageType: string
+  seatsCount: number
+  freeCount: number
+  occupied: number[]
+}
+
+export interface SeatMap {
+  tripId: number
+  status: string
+  fromOrder: number
+  toOrder: number
+  totalSeats: number
+  freeSeats: number
+  carriages: CarriageSeats[]
+}
+
+export interface QuoteLine {
+  carriageNumber: number
+  seatNumber: number
+  carriageType: string
+  category: string
+  price: number
+}
+
+export interface Quote {
+  tripId: number
+  trainNumber: string
+  from: Station
+  to: Station
+  departureAt: string
+  arrivalAt: string
+  distanceKm: number
+  currency: string
+  tickets: QuoteLine[]
+  total: number
+}

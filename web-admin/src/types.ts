@@ -210,3 +210,96 @@ export interface Quote {
   tickets: QuoteLine[]
   total: number
 }
+
+export interface CarriageType {
+  id: number
+  code: string
+  name: string
+  seatsCount: number
+}
+
+export interface PassengerCategory {
+  code: string
+  name: string
+  coefficient: number
+  maxAge: number | null
+}
+
+export interface CarriageView {
+  carriageNumber: number
+  carriageTypeCode: string
+  carriageTypeName: string
+  seatsCount: number
+}
+
+export interface Train {
+  id: number
+  number: string
+  name: string | null
+  kind: string
+  active: boolean
+  totalSeats: number
+  carriages: CarriageView[]
+}
+
+export interface StopView {
+  stopOrder: number
+  stationCode: string
+  stationName: string
+  arrivalOffsetMin: number | null
+  departureOffsetMin: number | null
+  distanceKm: number
+}
+
+export interface RouteFull {
+  id: number
+  code: string
+  name: string
+  trainId: number
+  trainNumber: string
+  active: boolean
+  stops: StopView[]
+}
+
+export interface Fare {
+  id: number
+  routeId: number
+  routeCode: string
+  carriageTypeCode: string
+  pricePerKm: number
+  validFrom: string
+  validTo: string | null
+}
+
+export interface TripSummary {
+  id: number
+  routeId: number
+  routeCode: string
+  routeName: string
+  trainNumber: string
+  status: string
+  from: Station
+  to: Station
+  departureAt: string
+  arrivalAt: string
+}
+
+export interface TripStop {
+  stopOrder: number
+  station: Station
+  arrivalAt: string | null
+  departureAt: string | null
+  distanceKm: number
+}
+
+export interface TripDetail {
+  trip: TripSummary
+  stops: TripStop[]
+  carriages: CarriageView[]
+}
+
+export interface GenerateResult {
+  created: number
+  skippedExisting: number
+  skippedPast: number
+}

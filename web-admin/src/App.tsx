@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { logout, username } from './auth'
 import ThemeToggle from './ThemeToggle'
 import AccountPage from './pages/AccountPage'
@@ -7,6 +7,15 @@ import OrderDetailPage from './pages/OrderDetailPage'
 import OrderWizardPage from './pages/OrderWizardPage'
 import OrdersPage from './pages/OrdersPage'
 import PassengersPage from './pages/PassengersPage'
+import TripDetailPage from './pages/TripDetailPage'
+import TripsPage from './pages/TripsPage'
+import CarriageTypesTab from './pages/reference/CarriageTypesTab'
+import CategoriesTab from './pages/reference/CategoriesTab'
+import FaresTab from './pages/reference/FaresTab'
+import ReferenceLayout from './pages/reference/ReferenceLayout'
+import RoutesTab from './pages/reference/RoutesTab'
+import StationsTab from './pages/reference/StationsTab'
+import TrainsTab from './pages/reference/TrainsTab'
 
 function Layout() {
   return (
@@ -29,9 +38,9 @@ function Layout() {
           <NavLink to="/orders" end>
             Заказы
           </NavLink>
+          <NavLink to="/trips">Рейсы</NavLink>
           <NavLink to="/passengers">Пассажиры</NavLink>
-          <span className="soon">Рейсы · скоро</span>
-          <span className="soon">Справочники · скоро</span>
+          <NavLink to="/reference">Справочники</NavLink>
         </nav>
         <div className="user">
           <ThemeToggle />
@@ -61,8 +70,19 @@ export default function App() {
         <Route path="orders" element={<OrdersPage />} />
         <Route path="orders/new" element={<OrderWizardPage />} />
         <Route path="orders/:id" element={<OrderDetailPage />} />
+        <Route path="trips" element={<TripsPage />} />
+        <Route path="trips/:id" element={<TripDetailPage />} />
         <Route path="passengers" element={<PassengersPage />} />
         <Route path="passengers/:id" element={<AccountPage />} />
+        <Route path="reference" element={<ReferenceLayout />}>
+          <Route index element={<Navigate to="stations" replace />} />
+          <Route path="stations" element={<StationsTab />} />
+          <Route path="carriage-types" element={<CarriageTypesTab />} />
+          <Route path="categories" element={<CategoriesTab />} />
+          <Route path="trains" element={<TrainsTab />} />
+          <Route path="routes" element={<RoutesTab />} />
+          <Route path="fares" element={<FaresTab />} />
+        </Route>
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

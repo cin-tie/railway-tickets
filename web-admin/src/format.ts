@@ -73,3 +73,31 @@ export const NOTIFICATION_LABELS: Record<string, string> = {
   ORDER_CANCELLED: 'Отмена заказа',
   ORDER_REFUNDED: 'Возврат',
 }
+
+export const TRAIN_KIND_LABELS: Record<string, string> = {
+  FAST: 'Скорый',
+  PASSENGER: 'Пассажирский',
+  HIGH_SPEED: 'Скоростной',
+}
+
+/** Порядок и названия дней недели: значения совпадают с java.time.DayOfWeek. */
+export const DAYS: [string, string][] = [
+  ['MONDAY', 'Пн'],
+  ['TUESDAY', 'Вт'],
+  ['WEDNESDAY', 'Ср'],
+  ['THURSDAY', 'Чт'],
+  ['FRIDAY', 'Пт'],
+  ['SATURDAY', 'Сб'],
+  ['SUNDAY', 'Вс'],
+]
+
+/** 230 -> «3 ч 50 мин». */
+export function offsetText(min: number | null | undefined): string {
+  if (min === null || min === undefined || Number.isNaN(min)) return '—'
+  return `${Math.floor(min / 60)} ч ${String(min % 60).padStart(2, '0')} мин`
+}
+
+/** Тариф за километр: от двух до четырёх знаков. */
+export function rate(value: number): string {
+  return value.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+}
